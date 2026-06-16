@@ -1,0 +1,7 @@
+whisperx
+faster-whisper
+pystray
+Pillow
+send2trash
+python-dotenv
+pytest
