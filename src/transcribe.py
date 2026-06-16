@@ -29,7 +29,7 @@ def transcribe_call(audio_path: Path, hf_token: str) -> dict[str, Any]:
     return {'segments': final['segments'], 'language': language}
 
 
-def transcribe_dump(audio_path: Path, hf_token: str = '') -> dict[str, Any]:
+def transcribe_dump(audio_path: Path) -> dict[str, Any]:
     """Transcribe mic-only brain dump audio. No diarization, returns plain text."""
     device, compute_type = 'cpu', 'int8'
     model = whisperx.load_model('large-v3-turbo', device, compute_type=compute_type)

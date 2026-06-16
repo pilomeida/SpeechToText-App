@@ -60,3 +60,12 @@ def test_transcribe_dump_does_not_call_diarization():
     with patch('transcribe.whisperx', mock_wx):
         transcribe_dump(Path('/tmp/b.wav'))
         mock_wx.DiarizationPipeline.assert_not_called()
+
+
+def test_transcribe_call_passes_hf_token_to_diarization():
+    mock_wx = _make_whisperx_mock()
+    with patch('transcribe.whisperx', mock_wx):
+        transcribe_call(Path('/tmp/a.wav'), 'hf_tok')
+        mock_wx.DiarizationPipeline.assert_called_once_with(
+            use_auth_token='hf_tok', device='cpu'
+        )
