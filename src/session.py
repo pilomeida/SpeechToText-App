@@ -2,6 +2,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum, auto
 from pathlib import Path
+from subprocess import Popen
+from typing import Optional
 
 
 class DumpState(Enum):
@@ -33,16 +35,16 @@ class DumpSession:
     start_time: datetime = field(default_factory=datetime.now)
     clips: list = field(default_factory=list)          # list[Clip]
     state: DumpState = DumpState.IDLE
-    current_proc: object = None                         # subprocess.Popen | None
-    current_clip_start: object = None                   # datetime | None
-    current_audio_path: object = None                   # Path | None
+    current_proc: Optional[Popen] = None
+    current_clip_start: Optional[datetime] = None
+    current_audio_path: Optional[Path] = None
     last_duration_s: float = 0.0
 
 
 @dataclass
 class CallSession:
-    start_time: object = None                           # datetime | None
-    audio_path: object = None                           # Path | None
+    start_time: Optional[datetime] = None
+    audio_path: Optional[Path] = None
     state: CallState = CallState.IDLE
-    proc: object = None                                 # subprocess.Popen | None
-    output_path: object = None                          # Path | None
+    proc: Optional[Popen] = None
+    output_path: Optional[Path] = None
