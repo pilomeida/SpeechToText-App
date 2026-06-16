@@ -56,7 +56,9 @@ class CallTab(tk.Frame):
         link.bind('<Button-1>', lambda _: self._open_folder())
 
     def _start(self):
-        audio_path = Path(tempfile.mktemp(suffix='.wav', prefix='call_'))
+        fd, tmp = tempfile.mkstemp(suffix='.wav', prefix='call_')
+        os.close(fd)
+        audio_path = Path(tmp)
         self._session.audio_path = audio_path
         self._session.start_time = datetime.now()
         self._session.proc = start_call_recording(audio_path)
@@ -106,13 +108,13 @@ class CallTab(tk.Frame):
             out.chmod(0o600)
             send2trash(str(audio_path))
             notify('STT', f'Transcript ready: {out.name}')
-            self._output_folder = TRANSCRIPTS_DIR
-            self.after(0, lambda: (
-                self._status_var.set(f'Done — {out.name}'),
-                self._link_var.set(f'📁 Open folder: {TRANSCRIPTS_DIR}'),
-                self._btn_start.config(state='normal'),
-                self._reset_session(),
-            ))
+            def _on_done():
+                self._output_folder = TRANSCRIPTS_DIR
+                self._status_var.set(f'Done — {out.name}')
+                self._link_var.set(f'📁 Open folder: {TRANSCRIPTS_DIR}')
+                self._btn_start.config(state='normal')
+                self._reset_session()
+            self.after(0, _on_done)
         except Exception as e:
             notify('STT error', str(e), urgency='critical')
             self.after(0, lambda: (

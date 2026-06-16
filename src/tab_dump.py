@@ -79,7 +79,9 @@ class DumpTab(tk.Frame):
         self._btn_new.config(       state='disabled')
 
     def _start(self):
-        audio_path = Path(tempfile.mktemp(suffix='.wav', prefix='dump_'))
+        fd, tmp = tempfile.mkstemp(suffix='.wav', prefix='dump_')
+        os.close(fd)
+        audio_path = Path(tmp)
         self._session.current_audio_path = audio_path
         self._session.current_clip_start = datetime.now()
         self._session.current_proc = start_dump_recording(audio_path)
