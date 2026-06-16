@@ -5,10 +5,13 @@ from pathlib import Path
 
 
 def get_monitor_source() -> str:
-    result = subprocess.run(
-        ['pactl', 'get-default-sink'],
-        capture_output=True, text=True, check=True,
-    )
+    try:
+        result = subprocess.run(
+            ['pactl', 'get-default-sink'],
+            capture_output=True, text=True, check=True,
+        )
+    except subprocess.CalledProcessError as e:
+        raise RuntimeError('Failed to query PulseAudio sink — is PipeWire/PulseAudio running?') from e
     return result.stdout.strip() + '.monitor'
 
 
@@ -39,7 +42,11 @@ def start_dump_recording(output_path: Path) -> subprocess.Popen:
 
 def stop_recording(proc: subprocess.Popen) -> None:
     proc.terminate()
-    proc.wait(timeout=5)
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
 
 
 def pause_recording(proc: subprocess.Popen) -> None:

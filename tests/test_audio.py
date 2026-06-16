@@ -1,5 +1,8 @@
 import os
 import sys
+import signal
+import subprocess
+import pytest
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 sys.path.insert(0, str(Path(__file__).parent.parent / 'src'))
@@ -42,7 +45,6 @@ def test_stop_recording_terminates():
 
 
 def test_pause_sends_sigstop():
-    import signal
     mock_proc = MagicMock(pid=9999)
     with patch('os.kill') as mock_kill:
         pause_recording(mock_proc)
@@ -50,8 +52,21 @@ def test_pause_sends_sigstop():
 
 
 def test_resume_sends_sigcont():
-    import signal
     mock_proc = MagicMock(pid=9999)
     with patch('os.kill') as mock_kill:
         resume_recording(mock_proc)
         mock_kill.assert_called_once_with(9999, signal.SIGCONT)
+
+
+def test_stop_recording_kills_on_timeout():
+    mock_proc = MagicMock()
+    mock_proc.wait.side_effect = [subprocess.TimeoutExpired(cmd='ffmpeg', timeout=5), None]
+    stop_recording(mock_proc)
+    mock_proc.kill.assert_called_once()
+
+
+def test_get_monitor_source_raises_on_pactl_failure():
+    with patch('subprocess.run') as mock_run:
+        mock_run.side_effect = subprocess.CalledProcessError(1, 'pactl')
+        with pytest.raises(RuntimeError, match='PulseAudio'):
+            get_monitor_source()
