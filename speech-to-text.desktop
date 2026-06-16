@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Speech to Text
+Comment=Record and transcribe calls and brain dumps
+Exec=/home/pedro/Desktop/Claude_Corner/speech-to-text/scripts/launch.sh
+Icon=/home/pedro/Desktop/Claude_Corner/speech-to-text/assets/icon.png
+Terminal=false
+Categories=Utility;
+StartupNotify=false
