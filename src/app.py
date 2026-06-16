@@ -22,8 +22,8 @@ class App(tk.Tk):
         self.protocol('WM_DELETE_WINDOW', self._on_close)
 
         try:
-            img = tk.PhotoImage(file=str(ICON_PATH))
-            self.iconphoto(True, img)
+            self._icon_img = tk.PhotoImage(file=str(ICON_PATH))
+            self.iconphoto(True, self._icon_img)
         except Exception:
             pass
 
@@ -74,7 +74,7 @@ def main():
             s.connect(APP_SOCKET)
             s.send(b'SHOW')
         sys.exit(0)
-    except (ConnectionRefusedError, FileNotFoundError):
+    except OSError:
         pass
 
     try:
