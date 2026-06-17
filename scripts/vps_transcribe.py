@@ -9,6 +9,7 @@ Reads HF_TOKEN from ~/stt/.env
 Prints JSON result to stdout.
 """
 import json
+import logging
 import os
 import sys
 from pathlib import Path
@@ -16,13 +17,16 @@ from pathlib import Path
 from dotenv import load_dotenv
 load_dotenv(Path.home() / 'stt' / '.env')
 
+# Redirect all library logging to stderr so stdout is clean JSON only
+logging.basicConfig(stream=sys.stderr, force=True)
+
 import whisperx
 
 HF_TOKEN = os.environ.get('HF_TOKEN', '')
 DEVICE = 'cpu'
 COMPUTE_TYPE = 'int8'
 MODEL_NAME = 'medium'
-BATCH_SIZE = 16  # EPYC vCPUs handle larger batches well
+BATCH_SIZE = 4  # keeps peak RSS under ~2 GB on 3.7 GB VPS
 
 
 def transcribe_call(audio_path: Path) -> dict:
@@ -36,11 +40,13 @@ def transcribe_call(audio_path: Path) -> dict:
         result['segments'], model_a, metadata, audio, DEVICE,
         return_char_alignments=False,
     )
-    diarize_model = whisperx.DiarizationPipeline(use_auth_token=HF_TOKEN, device=DEVICE)
-    diarize_segments = diarize_model(audio)
-    final = whisperx.assign_word_speakers(diarize_segments, aligned)
-
-    return {'segments': final['segments'], 'language': language}
+    try:
+        diarize_model = whisperx.diarize.DiarizationPipeline(token=HF_TOKEN, device=DEVICE)
+        diarize_segments = diarize_model(audio)
+        final = whisperx.assign_word_speakers(diarize_segments, aligned)
+        return {'segments': final['segments'], 'language': language}
+    except Exception:
+        return {'segments': aligned['segments'], 'language': language}
 
 
 def transcribe_dump(audio_path: Path) -> dict:

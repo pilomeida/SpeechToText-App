@@ -3,23 +3,31 @@ import socket
 import sys
 import threading
 import tkinter as tk
+import customtkinter as ctk
 from pathlib import Path
-from tkinter import ttk
 
 from tray import RecordingTray
+from session_store import SessionStore
 from tab_dump import DumpTab
 from tab_call import CallTab
+from tab_saved import SavedTab
 
 APP_SOCKET = '/tmp/stt_app.socket'
 ICON_PATH = Path(__file__).parent.parent / 'assets' / 'icon.png'
+TRANSCRIPTS_DIR = Path.home() / 'Desktop/Claude_Corner/transcripts'
+
+ctk.set_appearance_mode('light')
+ctk.set_default_color_theme('blue')
 
 
-class App(tk.Tk):
+class App(ctk.CTk):
     def __init__(self):
         super().__init__()
         self.title('Speech to Text')
+        self.geometry('480x620')
         self.resizable(False, False)
         self.protocol('WM_DELETE_WINDOW', self._on_close)
+        self.configure(fg_color='#F5F5F7')
 
         try:
             self._icon_img = tk.PhotoImage(file=str(ICON_PATH))
@@ -27,24 +35,61 @@ class App(tk.Tk):
         except Exception:
             pass
 
-        style = ttk.Style(self)
-        style.theme_use('clam')
-
         self._tray = RecordingTray(on_click=self._show)
 
-        notebook = ttk.Notebook(self)
-        notebook.pack(fill='both', expand=True, padx=8, pady=8)
+        self._store = SessionStore()
+        self._store.load_from_dir(TRANSCRIPTS_DIR)
 
-        self._dump_tab = DumpTab(notebook, tray=self._tray)
-        self._call_tab = CallTab(notebook, tray=self._tray, on_minimise=self.withdraw)
+        tabview = ctk.CTkTabview(
+            self,
+            fg_color='#FFFFFF',
+            corner_radius=12,
+            border_width=0,
+            segmented_button_fg_color='#D2D2D7',
+            segmented_button_selected_color='#0071E3',
+            segmented_button_selected_hover_color='#005BB5',
+            segmented_button_unselected_color='#D2D2D7',
+            segmented_button_unselected_hover_color='#BFBFC4',
+            text_color='#1D1D1F',
+        )
+        tabview.pack(fill='both', expand=True, padx=16, pady=16)
+        tabview.add('Brain Dump')
+        tabview.add('Call Recording')
+        tabview.add('Saved Sessions')
 
-        notebook.add(self._dump_tab, text='  Brain Dump  ')
-        notebook.add(self._call_tab, text='  Call Recording  ')
+        tabview._segmented_button.configure(font=ctk.CTkFont(size=13, weight='bold'))
+
+        def _sync_tab_text(name=None):
+            selected = name or tabview.get()
+            for tab_name, btn in tabview._segmented_button._buttons_dict.items():
+                if tab_name == selected:
+                    btn.configure(text_color='white')
+                elif tab_name == 'Saved Sessions':
+                    btn.configure(text_color='#1D1D1F', fg_color='#C8C8CF')
+                else:
+                    btn.configure(text_color='#1D1D1F', fg_color='#D2D2D7')
+
+        tabview.configure(command=_sync_tab_text)
+        _sync_tab_text()
+
+        self._dump_tab = DumpTab(tabview.tab('Brain Dump'), tray=self._tray, store=self._store)
+        self._dump_tab.pack(fill='both', expand=True)
+
+        self._call_tab = CallTab(
+            tabview.tab('Call Recording'),
+            tray=self._tray,
+            on_minimise=self.withdraw,
+            store=self._store,
+        )
+        self._call_tab.pack(fill='both', expand=True)
+
+        self._saved_tab = SavedTab(tabview.tab('Saved Sessions'), store=self._store)
+        self._saved_tab.pack(fill='both', expand=True)
 
         self._start_socket_listener()
 
     def _on_close(self):
-        self.withdraw()
+        self.quit()
 
     def _show(self):
         self.deiconify()
@@ -68,7 +113,6 @@ class App(tk.Tk):
 
 
 def main():
-    # Single-instance: if already running, send SHOW and exit
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
             s.connect(APP_SOCKET)

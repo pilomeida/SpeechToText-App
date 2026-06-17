@@ -10,18 +10,31 @@ def seconds_to_timestamp(seconds: float) -> str:
     return f'{h:02d}:{m:02d}:{s:02d}'
 
 
+def _fmt_duration(total_seconds: float) -> str:
+    total = int(total_seconds)
+    h, remainder = divmod(total, 3600)
+    m, s = divmod(remainder, 60)
+    if h:
+        return f'{h}h {m:02d}m {s:02d}s'
+    if m:
+        return f'{m}m {s:02d}s'
+    return f'{s}s'
+
+
 def format_call_transcript(
     segments: list[dict[str, Any]],
     start_dt: datetime,
     language: str,
+    recording_duration_s: float = 0.0,
 ) -> str:
-    duration_s = max((seg.get('end', 0) for seg in segments), default=0)
-    duration_min = int(duration_s // 60)
+    dur = _fmt_duration(recording_duration_s) if recording_duration_s > 0 else _fmt_duration(
+        max((seg.get('end', 0) for seg in segments), default=0)
+    )
     header = (
         f'# Transcript\n'
         f'Date: {start_dt.strftime("%Y-%m-%d")} | '
         f'Start: {start_dt.strftime("%H:%M")} | '
-        f'Duration: {duration_min}m | '
+        f'Duration: {dur} | '
         f'Language: {language}\n\n'
     )
     lines = []
@@ -59,6 +72,5 @@ def format_dump_session(clips: list, start_dt: datetime) -> str:
     return header + ''.join(sections)
 
 
-def output_path(start_dt: datetime, kind: str, output_dir: Path) -> Path:
-    filename = start_dt.strftime('%Y-%m-%d_%H%M') + f'_{kind}.md'
-    return output_dir / filename
+def default_filename(start_dt: datetime, label: str, duration_min: int) -> str:
+    return f"{label}_{start_dt.strftime('%Y-%m-%d_%H%M')}_{duration_min}min.md"
